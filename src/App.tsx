@@ -39,6 +39,8 @@ function App() {
   const [activeExerciseId, setActiveExerciseId] = useState<string | null>(null)
   const [overlay, setOverlay] = useState<Overlay>(null)
   const [flash, setFlash] = useState<string | null>(null)
+  // Повторный тап по активной вкладке «Тренажёры» возвращает к списку (сброс экрана).
+  const [manageKey, setManageKey] = useState(0)
   const [theme, setTheme] = useTheme()
 
   function toast(msg: string) {
@@ -156,6 +158,7 @@ function App() {
         {tab === 'history' && <HistoryScreen />}
         {tab === 'manage' && (
           <ManageScreen
+            key={manageKey}
             onLog={startLog}
             onCreate={() => openCreate(false)}
             onEdit={(ex) => setOverlay({ kind: 'form', exercise: ex })}
@@ -172,7 +175,10 @@ function App() {
             key={t.id}
             type="button"
             className={tab === t.id ? 'tabbar__item is-active' : 'tabbar__item'}
-            onClick={() => setTab(t.id)}
+            onClick={() => {
+              if (t.id === tab && t.id === 'manage') setManageKey((k) => k + 1)
+              setTab(t.id)
+            }}
           >
             <t.Icon className="tabbar__icon" />
             <span>{t.label}</span>

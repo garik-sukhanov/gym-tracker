@@ -69,8 +69,10 @@ body {
 .app {
   display: flex;
   flex-direction: column;
-  height: 100vh; /* запасной вариант для старых браузеров */
-  height: 100dvh; /* высота под динамическую панель мобильного браузера */
+  /* Прибиваем к краям экрана: в установленном PWA на iOS 100vh/100dvh бывает
+     меньше реального экрана, и таб-бар «висит» над нижним краем. */
+  position: fixed;
+  inset: 0;
   max-width: 560px;
   margin: 0 auto;
 }
@@ -631,7 +633,9 @@ body {
   background: color-mix(in srgb, var(--bg) 92%, transparent);
   backdrop-filter: blur(8px);
   border-top: 1px solid var(--border);
-  padding-bottom: env(safe-area-inset-bottom);
+  /* Полный safe-area снизу (34px) даёт лишнюю пустоту под иконками — оставляем
+     ровно столько, чтобы подписи не заходили на полоску «домой». */
+  padding-bottom: max(4px, calc(env(safe-area-inset-bottom) - 14px));
 }
 
 .tabbar__item {
@@ -887,4 +891,10 @@ code {
 
 .targets__note--warn {
   color: var(--danger);
+}
+
+/* Свайп вправо — назад к списку */
+.swipe-screen {
+  touch-action: pan-y;
+  will-change: transform;
 }

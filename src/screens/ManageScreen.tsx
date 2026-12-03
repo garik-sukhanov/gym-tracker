@@ -9,6 +9,7 @@ import { ExerciseFilter } from '../components/ExerciseFilter'
 import { WeightTargets } from '../components/WeightTargets'
 import { filterExercises, kindOf, exerciseMeta as meta } from '../lib/muscles'
 import { cardioLine } from '../lib/format'
+import { useSwipeBack } from '../lib/swipe'
 
 interface Props {
   onLog: (id: string) => void
@@ -88,6 +89,7 @@ interface DetailProps {
 
 function ExerciseDetail({ exerciseId, onBack, onLog, onEdit, onRebind }: DetailProps) {
   const exercise = useLiveQuery(() => getExercise(exerciseId), [exerciseId])
+  const swipe = useSwipeBack(onBack)
   const sets = useLiveQuery(
     async () => {
       const all = await db.sets
@@ -132,10 +134,7 @@ function ExerciseDetail({ exerciseId, onBack, onLog, onEdit, onRebind }: DetailP
   }
 
   return (
-    <div className="screen">
-      <button type="button" className="btn btn--ghost" onClick={onBack}>
-        ‹ Все упражнения
-      </button>
+    <div className="screen swipe-screen" {...swipe}>
 
       <section className="card">
         <div className="card__head">
