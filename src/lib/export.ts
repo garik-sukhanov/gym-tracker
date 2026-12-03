@@ -13,6 +13,8 @@ interface ExportRow {
   'Вес, кг': number | string
   'Свой вес': string
   Повторы: number | string
+  'Скорость, км/ч': number | string
+  'Время, мин': number | string
   'Ед.': string
   '×': number
   Введено: number | string
@@ -33,6 +35,8 @@ async function buildRows(): Promise<ExportRow[]> {
     'Вес, кг': s.weight ?? '',
     'Свой вес': s.bodyweight ? 'да' : '',
     Повторы: s.reps ?? '',
+    'Скорость, км/ч': s.speed ?? '',
+    'Время, мин': s.durationMin ?? '',
     'Ед.': unitLabel(s.entryUnit ?? 'kg'),
     '×': s.multiplier ?? 1,
     Введено: s.entryWeight ?? '',

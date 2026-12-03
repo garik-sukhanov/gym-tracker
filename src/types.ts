@@ -1,6 +1,10 @@
 // Единица ввода веса. Хранение всегда в кг (canonical).
 export type Unit = 'kg' | 'lbs'
 
+// Тип упражнения: силовое (вес × повторы) или кардио (скорость × время).
+// Поле необязательное — у старых записей его нет, это значит 'strength'.
+export type ExerciseKind = 'strength' | 'cardio'
+
 // Тренажёр из встроенного каталога (Фаза 0, собирается из QR-страниц тренажёров).
 export interface Machine {
   number: number
@@ -24,6 +28,8 @@ export interface Exercise {
   multiplier: number // множитель веса (1 — обычно, 2 — вес навешивается на каждую руку)
   bodyweight: number // 0 | 1 — упражнение с собственным весом; вводимый вес — отягощение сверх своего
   note: string | null
+  kind?: ExerciseKind // нет поля — силовое (старые записи)
+  muscleGroups?: string[] // ключи из lib/muscles.ts; нет поля — не размечено
   createdAt: string
   updatedAt: string
   deleted: number // 0 | 1
@@ -42,6 +48,8 @@ export interface WorkoutSet {
   multiplier: number
   bodyweight: number // 0 | 1 — снимок: упражнение со своим весом (вес = отягощение сверх своего)
   reps: number | null
+  speed?: number | null // кардио: скорость, км/ч
+  durationMin?: number | null // кардио: продолжительность, мин
   setIndex: number
   rpe: number | null
   note: string | null

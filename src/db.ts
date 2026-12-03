@@ -1,5 +1,5 @@
 import Dexie, { type Table } from 'dexie'
-import type { Exercise, MachineName, Measurement, Session, Unit, WorkoutSet } from './types'
+import type { Exercise, ExerciseKind, MachineName, Measurement, Session, Unit, WorkoutSet } from './types'
 import { newId, nowIso } from './lib/id'
 import { toKg } from './lib/units'
 
@@ -73,6 +73,25 @@ export class GymDB extends Dexie {
       exercises: 'id, qrCode, machineNumber, name, updatedAt, deleted',
       measurements: 'id, metric, performedAt, updatedAt, deleted',
     })
+    // v5: тип упражнения (силовое/кардио) и группы мышц. Индексы не меняются —
+    // просто проставляем значения по умолчанию существующим упражнениям.
+    this.version(5)
+      .stores({
+        sets: 'id, sessionId, exerciseId, machineNumber, machineName, performedAt, updatedAt, synced, deleted',
+        sessions: 'id, startedAt, updatedAt, synced, deleted',
+        machineNames: 'number, updatedAt',
+        exercises: 'id, qrCode, machineNumber, name, updatedAt, deleted',
+        measurements: 'id, metric, performedAt, updatedAt, deleted',
+      })
+      .upgrade(async (tx) => {
+        await tx
+          .table('exercises')
+          .toCollection()
+          .modify((e: Exercise) => {
+            if (e.kind !== 'cardio') e.kind = 'strength'
+            if (!Array.isArray(e.muscleGroups)) e.muscleGroups = []
+          })
+      })
   }
 }
 
@@ -122,6 +141,8 @@ export interface NewExerciseInput {
   multiplier?: number
   bodyweight?: number
   note?: string | null
+  kind?: ExerciseKind
+  muscleGroups?: string[]
 }
 
 export async function createExercise(input: NewExerciseInput): Promise<Exercise> {
@@ -135,6 +156,8 @@ export async function createExercise(input: NewExerciseInput): Promise<Exercise>
     multiplier: input.multiplier ?? 1,
     bodyweight: input.bodyweight ?? 0,
     note: input.note ?? null,
+    kind: input.kind ?? 'strength',
+    muscleGroups: input.muscleGroups ?? [],
     createdAt: now,
     updatedAt: now,
     deleted: 0,
@@ -175,6 +198,8 @@ export interface NewSetInput {
   multiplier: number
   bodyweight?: number
   reps: number | null
+  speed?: number | null // кардио, км/ч
+  durationMin?: number | null // кардио, мин
   rpe?: number | null
   note?: string | null
 }
@@ -205,6 +230,8 @@ export async function addSet(input: NewSetInput): Promise<WorkoutSet> {
     multiplier: input.multiplier,
     bodyweight: input.bodyweight ?? 0,
     reps: input.reps,
+    speed: input.speed ?? null,
+    durationMin: input.durationMin ?? null,
     setIndex: priorCount + 1,
     rpe: input.rpe ?? null,
     note: input.note ?? null,

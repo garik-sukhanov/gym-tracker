@@ -119,6 +119,9 @@ async function importSheet(file: File): Promise<ImportResult> {
     const entryUnit: Unit = str(r['Ед.']) === 'lbs' ? 'lbs' : 'kg'
     const multiplier = numOrNull(r['×']) ?? 1
     const bodyweight = isYes(r['Свой вес']) ? 1 : 0
+    const speed = numOrNull(r['Скорость, км/ч'])
+    const durationMin = numOrNull(r['Время, мин'])
+    const cardio = speed != null || durationMin != null
 
     let ex = exByName.get(name)
     if (!ex) {
@@ -131,6 +134,8 @@ async function importSheet(file: File): Promise<ImportResult> {
         multiplier,
         bodyweight,
         note: null,
+        kind: cardio ? 'cardio' : 'strength',
+        muscleGroups: [],
         createdAt: now,
         updatedAt: now,
         deleted: 0,
@@ -157,6 +162,8 @@ async function importSheet(file: File): Promise<ImportResult> {
       multiplier,
       bodyweight,
       reps,
+      speed,
+      durationMin,
       setIndex: numOrNull(r['Подход']) ?? 1,
       rpe: numOrNull(r['RPE']),
       note: str(r['Заметка']) || null,

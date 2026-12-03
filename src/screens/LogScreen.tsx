@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, addSet, softDeleteSet, lastSetForExercise, getExercise, updateExercise } from '../db'
-import { dayKey, formatDay, formatTime, setMainLine } from '../lib/format'
+import { dayKey, formatDay, formatTime, setMainLine, cardioLine } from '../lib/format'
+import { kindOf, groupsOf, muscleLabel } from '../lib/muscles'
+import { WeightTargets } from '../components/WeightTargets'
 import { nowIso } from '../lib/id'
 import { Stepper, SegmentedControl } from '../components/controls'
 import { fromKg, toKg, trimNum, unitLabel, WEIGHT_STEP, REPS_STEP } from '../lib/units'
@@ -40,6 +42,8 @@ export function LogScreen({
   const [multiplier, setMultiplier] = useState(1)
   const [weight, setWeight] = useState('') // введённое значение в текущей единице, на одну сторону
   const [reps, setReps] = useState('')
+  const [speed, setSpeed] = useState('') // кардио, км/ч
+  const [duration, setDuration] = useState('') // кардио, мин
   const [flash, setFlash] = useState(false)
 
   // Смена упражнения: подставляем его настройки и последний подход.
@@ -60,6 +64,8 @@ export function LogScreen({
         setWeight('')
       }
       setReps(last?.reps != null ? String(last.reps) : '')
+      setSpeed(last?.speed != null ? trimNum(last.speed) : '')
+      setDuration(last?.durationMin != null ? trimNum(last.durationMin) : '')
     })()
     return () => {
       cancelled = true
@@ -111,6 +117,22 @@ export function LogScreen({
 
   async function save() {
     if (!exercise) return
+    if (kindOf(exercise) === 'cardio') {
+      await addSet({
+        exerciseId: exercise.id,
+        machineName: exercise.name,
+        machineNumber: exercise.machineNumber,
+        entryWeight: null,
+        entryUnit: exercise.unit,
+        multiplier: 1,
+        reps: null,
+        speed: num(speed),
+        durationMin: num(duration),
+      })
+      setFlash(true)
+      window.setTimeout(() => setFlash(false), 900)
+      return
+    }
     await addSet({
       exerciseId: exercise.id,
       machineName: exercise.name,
@@ -145,14 +167,29 @@ export function LogScreen({
     )
   }
 
+  const cardio = kindOf(exercise) === 'cardio'
+  const groups = groupsOf(exercise)
+
   return (
     <div className="screen">
+      {!cardio && <WeightTargets exercise={exercise} />}
+
       <section className="card">
         <div className="card__head">
           <h2 className="card__title card__title--lg">{exercise.name}</h2>
           {exercise.machineNumber != null && <span className="badge">№{exercise.machineNumber}</span>}
-          {exercise.bodyweight ? <span className="badge">свой вес</span> : null}
+          {cardio && <span className="badge">кардио</span>}
+          {exercise.bodyweight && !cardio ? <span className="badge">свой вес</span> : null}
         </div>
+        {groups.length > 0 && (
+          <div className="tags">
+            {groups.map((g) => (
+              <span key={g} className="tag">
+                {muscleLabel(g)}
+              </span>
+            ))}
+          </div>
+        )}
 
         {exercise.qrCode && (
           <button type="button" className="btn--link" onClick={() => onAddVariant(exercise)}>
@@ -160,6 +197,30 @@ export function LogScreen({
           </button>
         )}
 
+        {cardio ? (
+          <>
+            <div className="row row--steppers">
+              <Stepper
+                label="Скорость, км/ч"
+                value={speed}
+                onChange={setSpeed}
+                step={0.5}
+                inputMode="decimal"
+              />
+              <Stepper
+                label="Время, мин"
+                value={duration}
+                onChange={setDuration}
+                step={1}
+                inputMode="decimal"
+              />
+            </div>
+            {num(speed) != null && num(duration) != null && (
+              <p className="muted small center">{cardioLine(num(speed), num(duration))}</p>
+            )}
+          </>
+        ) : (
+          <>
         <div className="row">
           <div className="field-group">
             Единица
@@ -210,6 +271,8 @@ export function LogScreen({
 
         {totalKg != null && (unit === 'lbs' || multiplier > 1) && (
           <p className="muted small center">Итого: {trimNum(totalKg)} кг{exercise.bodyweight ? ' сверх своего' : ''}</p>
+        )}
+          </>
         )}
 
         <button type="button" className="btn btn--primary btn--big" onClick={save}>

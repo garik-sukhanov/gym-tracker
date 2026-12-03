@@ -75,6 +75,8 @@ export interface RecentExercise {
   number: number | null
   weight: number | null
   reps: number | null
+  speed: number | null
+  durationMin: number | null
   bodyweight: number
   date: string
 }
@@ -98,6 +100,8 @@ export function recentExercises(sets: WorkoutSet[], limit = 6): RecentExercise[]
       number: last.machineNumber,
       weight: last.weight,
       reps: last.reps,
+      speed: last.speed ?? null,
+      durationMin: last.durationMin ?? null,
       bodyweight: last.bodyweight ?? 0,
       date: last.performedAt,
     })

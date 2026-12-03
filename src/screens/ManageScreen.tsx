@@ -3,9 +3,12 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db, getExercise, softDeleteExercise, updateExercise } from '../db'
 import { exerciseStats } from '../lib/stats'
 import { ProgressChart, type ChartPoint } from '../components/ProgressChart'
-import { unitLabel } from '../lib/units'
 import { formatDay } from '../lib/format'
 import type { Exercise, WorkoutSet } from '../types'
+import { ExerciseFilter } from '../components/ExerciseFilter'
+import { WeightTargets } from '../components/WeightTargets'
+import { filterExercises, kindOf, exerciseMeta as meta } from '../lib/muscles'
+import { cardioLine } from '../lib/format'
 
 interface Props {
   onLog: (id: string) => void
@@ -16,6 +19,8 @@ interface Props {
 
 export function ManageScreen({ onLog, onCreate, onEdit, onRebind }: Props) {
   const [selected, setSelected] = useState<string | null>(null)
+  const [query, setQuery] = useState('')
+  const [chips, setChips] = useState<string[]>([])
 
   const exercises = useLiveQuery(async () => {
     const all = await db.exercises.filter((e) => e.deleted === 0).toArray()
@@ -41,13 +46,19 @@ export function ManageScreen({ onLog, onCreate, onEdit, onRebind }: Props) {
         + Новое упражнение
       </button>
 
+      {exercises && exercises.length > 0 && (
+        <ExerciseFilter query={query} onQuery={setQuery} chips={chips} onChips={setChips} />
+      )}
+
       {!exercises || exercises.length === 0 ? (
         <p className="muted small">
           Упражнений пока нет. Отсканируй QR или создай вручную (гантели, свободные веса).
         </p>
+      ) : filterExercises(exercises, query, chips).length === 0 ? (
+        <p className="muted small">Ничего не найдено.</p>
       ) : (
         <ul className="picklist picklist--cards">
-          {exercises.map((e) => (
+          {filterExercises(exercises, query, chips).map((e) => (
             <li key={e.id}>
               <button type="button" className="picklist__item" onClick={() => setSelected(e.id)}>
                 <span className="picklist__col">
@@ -66,13 +77,6 @@ export function ManageScreen({ onLog, onCreate, onEdit, onRebind }: Props) {
   )
 }
 
-function meta(e: Exercise): string {
-  const parts = [unitLabel(e.unit)]
-  if (e.multiplier > 1) parts.push(`×${e.multiplier}`)
-  if (e.bodyweight) parts.push('свой вес')
-  parts.push(e.qrCode ? (e.machineNumber != null ? `QR №${e.machineNumber}` : 'QR') : 'без QR')
-  return parts.join(' · ')
-}
 
 interface DetailProps {
   exerciseId: string
@@ -160,7 +164,11 @@ function ExerciseDetail({ exerciseId, onBack, onLog, onEdit, onRebind }: DetailP
         </div>
       </section>
 
-      {stats.length === 0 ? (
+      {kindOf(exercise) === 'strength' && sets.length > 0 && <WeightTargets exercise={exercise} />}
+
+      {kindOf(exercise) === 'cardio' ? (
+        <CardioStats sets={sets} />
+      ) : stats.length === 0 ? (
         <section className="card">
           <p className="muted small">Ещё нет записанных подходов.</p>
         </section>
@@ -216,4 +224,83 @@ function ExerciseDetail({ exerciseId, onBack, onLog, onEdit, onRebind }: DetailP
 
 function shortDay(iso: string): string {
   return new Date(iso).toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' })
+}
+
+// Кардио: график скорости и таблица по датам (скорость, время, дистанция).
+function CardioStats({ sets }: { sets: WorkoutSet[] }) {
+  const cardio = sets.filter((s) => s.speed != null || s.durationMin != null)
+  if (!cardio.length) {
+    return (
+      <section className="card">
+        <p className="muted small">Ещё нет записанных подходов.</p>
+      </section>
+    )
+  }
+  const byDay = new Map<string, WorkoutSet[]>()
+  for (const s of cardio) {
+    const k = s.performedAt.slice(0, 10)
+    const arr = byDay.get(k)
+    if (arr) arr.push(s)
+    else byDay.set(k, [s])
+  }
+  const days = [...byDay.entries()]
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .map(([day, arr]) => {
+      const speed = arr.reduce((m, s) => Math.max(m, s.speed ?? 0), 0)
+      const minutes = arr.reduce((m, s) => m + (s.durationMin ?? 0), 0)
+      const km = arr.reduce((m, s) => m + ((s.speed ?? 0) * (s.durationMin ?? 0)) / 60, 0)
+      return { day, date: arr[0].performedAt, speed, minutes, km: Math.round(km * 10) / 10 }
+    })
+  const points: ChartPoint[] = days.map((d) => ({ label: shortDay(d.date), value: d.speed }))
+  const best = days.reduce((m, d) => Math.max(m, d.speed), 0)
+  const longest = days.reduce((m, d) => Math.max(m, d.minutes), 0)
+  const last = cardio.reduce((m, s) => (s.performedAt > m.performedAt ? s : m), cardio[0])
+
+  return (
+    <>
+      <section className="card">
+        <h2 className="card__title">Скорость</h2>
+        <ProgressChart points={points} unit="км/ч" />
+        <div className="stat-row">
+          <div className="stat">
+            <span className="stat__num">{best}</span>
+            <span className="muted small">макс. км/ч</span>
+          </div>
+          <div className="stat">
+            <span className="stat__num">{longest}</span>
+            <span className="muted small">макс. мин</span>
+          </div>
+          <div className="stat">
+            <span className="stat__num">{days.length}</span>
+            <span className="muted small">тренировок</span>
+          </div>
+        </div>
+        <p className="muted small">Последний раз: {cardioLine(last.speed ?? null, last.durationMin ?? null)}</p>
+      </section>
+
+      <section className="card">
+        <h2 className="card__title">По датам</h2>
+        <table className="stats-table">
+          <thead>
+            <tr>
+              <th>Дата</th>
+              <th>Скорость</th>
+              <th>Время</th>
+              <th>Дист.</th>
+            </tr>
+          </thead>
+          <tbody>
+            {[...days].reverse().map((d) => (
+              <tr key={d.day}>
+                <td>{formatDay(d.date)}</td>
+                <td>{d.speed || '—'} км/ч</td>
+                <td>{d.minutes || '—'} мин</td>
+                <td>{d.km ? `${d.km} км` : '—'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+    </>
+  )
 }

@@ -4,6 +4,7 @@ import { totals, weeklyVolume, recentExercises, weekStartIso } from '../lib/stat
 import { metricSeries } from '../lib/measurements'
 import { ProgressChart, type ChartPoint } from '../components/ProgressChart'
 import { trimNum } from '../lib/units'
+import { cardioLine } from '../lib/format'
 import type { Measurement, WorkoutSet } from '../types'
 
 interface Props {
@@ -150,12 +151,18 @@ export function DashboardScreen({ onLog, onScan, onCreate }: Props) {
                     </span>
                   </span>
                   <span className="picklist__val">
-                    {r.bodyweight
-                      ? r.weight && r.weight > 0
-                        ? `+${trimNum(r.weight)} кг`
-                        : 'свой вес'
-                      : `${r.weight ?? '—'} кг`}{' '}
-                    × {r.reps ?? '—'}
+                    {r.speed != null || r.durationMin != null ? (
+                      cardioLine(r.speed, r.durationMin).split(' · ≈')[0]
+                    ) : (
+                      <>
+                        {r.bodyweight
+                          ? r.weight && r.weight > 0
+                            ? `+${trimNum(r.weight)} кг`
+                            : 'свой вес'
+                          : `${r.weight ?? '—'} кг`}{' '}
+                        × {r.reps ?? '—'}
+                      </>
+                    )}
                   </span>
                 </button>
               </li>

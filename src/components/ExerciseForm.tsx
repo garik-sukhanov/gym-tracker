@@ -1,7 +1,9 @@
 import { useState } from 'react'
-import type { Exercise, Unit } from '../types'
+import type { Exercise, ExerciseKind, Unit } from '../types'
 import { createExercise, updateExercise } from '../db'
 import { SegmentedControl } from './controls'
+import { MusclePicker } from './ExerciseFilter'
+import { groupsOf, kindOf } from '../lib/muscles'
 
 export interface ExercisePrefill {
   name?: string
@@ -27,6 +29,8 @@ export function ExerciseForm({ exercise, prefill, onSaved, onCancel }: Props) {
   )
   const [bodyweight, setBodyweight] = useState<boolean>(!!exercise?.bodyweight)
   const [note, setNote] = useState(exercise?.note ?? '')
+  const [kind, setKind] = useState<ExerciseKind>(exercise ? kindOf(exercise) : 'strength')
+  const [groups, setGroups] = useState<string[]>(exercise ? groupsOf(exercise) : [])
 
   const qrCode = exercise?.qrCode ?? prefill?.qrCode ?? null
   const machineNumber = exercise?.machineNumber ?? prefill?.machineNumber ?? null
@@ -46,6 +50,8 @@ export function ExerciseForm({ exercise, prefill, onSaved, onCancel }: Props) {
         multiplier,
         bodyweight: bodyweight ? 1 : 0,
         note: note.trim() || null,
+        kind,
+        muscleGroups: groups,
       })
       onSaved(exercise.id)
     } else {
@@ -55,6 +61,8 @@ export function ExerciseForm({ exercise, prefill, onSaved, onCancel }: Props) {
         multiplier,
         bodyweight: bodyweight ? 1 : 0,
         note: note.trim() || null,
+        kind,
+        muscleGroups: groups,
         qrCode,
         machineNumber,
       })
@@ -85,6 +93,29 @@ export function ExerciseForm({ exercise, prefill, onSaved, onCancel }: Props) {
           />
         </label>
 
+        <div className="field-group">
+          Тип
+          <SegmentedControl<ExerciseKind>
+            value={kind}
+            ariaLabel="Тип упражнения"
+            options={[
+              { value: 'strength', label: 'Силовое' },
+              { value: 'cardio', label: 'Кардио' },
+            ]}
+            onChange={setKind}
+          />
+          {kind === 'cardio' && (
+            <span className="muted small">Без веса — записываешь скорость (км/ч) и время (мин).</span>
+          )}
+        </div>
+
+        <div className="field-group">
+          Группы мышц
+          <MusclePicker value={groups} onChange={setGroups} />
+        </div>
+
+        {kind === 'strength' && (
+          <>
         <div className="field-group">
           Единица ввода
           <SegmentedControl<Unit>
@@ -129,6 +160,8 @@ export function ExerciseForm({ exercise, prefill, onSaved, onCancel }: Props) {
             </span>
           )}
         </div>
+          </>
+        )}
 
         <label className="field-group">
           Заметка
